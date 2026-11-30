@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Báo Cáo Kết Cấu Thép — Kết nối Excel</title>
+<style>
+  :root{
+    --bg:#0b1120;
+    --panel:#141b2d;
+    --panel2:#1c263e;
+    --text:#e2e8f0;
+    --muted:#94a3b8;
+    --accent:#38bdf8;
+    --good:#22c55e;
+    --warn:#f59e0b;
+    --bad:#ef4444;
+    --border:#25324a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+  .layout{display:flex;height:100vh}
+  /* Sidebar */
+  .sidebar{width:250px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;z-index:20}
+  .sidebar .brand{padding:18px 20px;border-bottom:1px solid var(--border);font-weight:800;font-size:17px;letter-spacing:.4px;background:linear-gradient(135deg,#1e3a8a,#0f172a)}
+  .sidebar .brand sub{font-size:11px;color:var(--muted)}
+  .nav{flex:1;padding:12px 8px;overflow-y:auto}
+  .nav a{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:10px;color:var(--muted);font-size:13px;text-decoration:none;transition:.2s}
+  .nav a:hover{background:var(--panel2);color:var(--text)}
+  .nav a.active{background:var(--accent);color:#0b1120;font-weight:700}
+  .nav .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0}
+  .nav a.active .dot{background:#0b1120}
+  .sidebar foot{padding:14px 16px;font-size:11px;color:var(--muted);border-top:1px solid var(--border)}
+  /* Topbar */
+  .topbar{height:64px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 24px;position:sticky;top:0;z-index:10}
+  .topbar .title{font-size:17px;font-weight:800;letter-spacing:.3px}
+  .topbar .title sub{font-size:11px;color:var(--muted);font-weight:400}
+  .topbar .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .topbar input{background:#0f172a;border:1px solid var(--border);color:var(--text);padding:7px 12px;border-radius:8px;font-size:12px;width:220px}
+  .topbar .btn{background:var(--accent);color:#0b1120;border:none;padding:7px 14px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer}
+  .topbar .btn.secondary{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .topbar .btn.danger{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+  .status-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.4px;border:1px solid var(--border)}
+  .status-chip.ok{color:var(--good);border-color:var(--good)}
+  .status-chip.none{color:var(--muted);border-color:var(--border)}
+  .status-chip span{width:8px;height:8px;border-radius:50%;background:currentColor}
+  /* Connection bar */
+  .conn-bar{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:10px 16px;margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .conn-bar .conn-info{font-size:12.5px;color:var(--text)}
+  .conn-bar .conn-info .file{color:var(--accent);font-weight:700}
+  .conn-bar .conn-meta{font-size:11px;color:var(--mixed,var(--muted))}
+  /* Content */
+  .main{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .content{flex:1;overflow-y:auto;padding:20px 24px}
+  .tab{display:none}
+  .tab.active{display:block}
+  .section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .section-head h2{font-size:18px;font-weight:800}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.4px}
+  .badge.bg-blue{background:rgba(56,189,248,.12);color:var(--accent)}
+  .badge.bg-green{background:rgba(34,197,94,.12);color:var(--good)}
+  .badge.bg-yellow{background:rgba(245,158,11,.12);color:var(--warn)}
+  .badge.bg-red{background:rgba(239,68,68,.12);color:var(--bad)}
+  /* KPI */
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+  .kpi{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px 18px}
+  .kpi .k-val{font-size:26px;font-weight:800;color:var(--accent);line-height:1.2}
+  .kpi .k-lab{font-size:11.5px;color:var(--muted);margin-top:6px}
+  .kpi .k-sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .kpi.border-green{border-left:4px solid var(--good)}
+  .kpi.border-red{border-left:4px solid var(--bad)}
+  .kpi.border-yellow{border-left:4px solid var(--warn)}
+  .kpi.border-blue{border-left:4px solid var(--accent)}
+  /* Filters */
+  .filter-bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+  .filter-bar select,.filter-bar input.qty{background:#0f172a;border:1px solid var(--border);color:var(--text);padding:7px 11px;border-radius:8px;font-size:12px;min-width:150px}
+  .filter-bar input.qty{min-width:110px}
+  /* Cards & Charts */
+  .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px}
+  .card h3{font-size:14px;font-weight:800;margin-bottom:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .chart-wrap{position:relative;width:100%;height:260px}
+  .legend{margin-top:10px;display:flex;gap:14px;flex-wrap:wrap}
+  .legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+  .legend-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  /* Tables */
+  .table-wrap{overflow:auto;border:1px solid var(--border);border-radius:12px;max-height:430px}
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  th,td{padding:9px 11px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+  th{background:#0f172a;position:sticky;top:0;color:var(--accent);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.4px;z-index:2}
+  tr:nth-child(even) td{background:#0f172a}
+  tr:hover td{background:#1e2a47}
+  td.num{font-variant-numeric:tabular-nums;color:#cbd5e1}
+  .status{font-weight:700;font-size:11px}
+  .status.ok{color:var(--good)}.status.lack{color:var(--bad)}.status.part{color:var(--warn)}
+  .empty{padding:30px;color:var(--muted);text-align:center;font-size:13px}
+  /* Issue */
+  .issue-form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:end}
+  .issue-form select{background:#0f172a;border:1px solid var(--border);color:var(--text);padding:8px 11px;border-radius:8px;font-size:12px}
+  /* Upload mapping */
+  .map-wrap{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;display:none}
+  .map-wrap.show{display:block}
+  .map-wrap .map-head{font-size:13px;color:var(--accent);font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+  .map-wrap .map-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .map-wrap label{font-size:12px;color:var(--muted);min-width:130px}
+  .map-wrap select{background:#0f172a;border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:12px;min-width:180px}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .sheet-pick{margin:8px 0;padding:10px;background:#0f172a;border:1px solid var(--border);border-radius:8px}
+  .sheet-pick label{font-size:12px;color:var(--muted);margin-right:8px}
+  .sheet-pick select{background:#0f172a;border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:8px;font-size:12px}
+  /* Responsive */
+  @media(max-width:900px){.layout{flex-direction:column;height:auto}.sidebar{width:100%;height:auto;border-right:none;border-bottom:1px solid var(--border)}.topbar{position:relative}}
+</style>
+</head>
+<body>
+
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">STEELFLOW <sub>KẾT CẤP THÉP • EXCEL</sub></div>
+    <nav class="nav">
+      <a class="active" data-tab="overview"><span class="dot"></span>Tổng quan</a>
+      <a data-tab="bom"><span class="dot"></span>Chi tiết BOM</a>
+      <a data-tab="issue"><span class="dot"></span>Cấp thép thực tế</a>
+      <a data-tab="proposal"><span class="dot"></span>Đề xuất phôi</a>
+      <a data-tab="warning"><span class="dot"></span>Cảnh báo sai lệch</a>
+      <a data-tab="export"><span class="dot"></span>Xuất báo cáo</a>
+    </nav>
+    <foot>DEMO • Kết nối file Excel/CSV</foot>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="title">BÁO CÁO KẾT CẤP THÉP <sub>BOM • Khối lượng • Cấp thép • Nhà máy</sub></div>
+      <div class="controls">
+        <div class="status-chip none" id="dataStatus"><span></span>Chưa kết nối</div>
+        <div class="upload-wrap">
+          <label class="btn secondary" style="cursor:pointer">Tải Excel/CSV</label>
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xlsm,.xls">
+        </div>
+        <button class="btn secondary danger" onclick="disconnectExcel()" id="btnDisconnect" style="display:none">Ngắt kết nối</button>
+        <input type="text" id="globalSearch" placeholder="Tìm mã chi tiết, section, tên nhập...">
+        <button class="btn" onclick="location.reload()">Làm mới</button>
+        <button class="btn secondary" onclick="exportCSV()">Xuất CSV</button>
+      </div>
+    </header>
+    <div class="content">
+
+      <!-- Connection info bar -->
+      <div class="conn-bar" id="connBar" style="display:none">
+        <div class="conn-info"><span class="file" id="connFile"></span> • Sheet: <span id="connSheet"></span> • Dòng: <span id="connRows"></span></div>
+        <div class="conn-meta" id="connMeta"></div>
+      </div>
+
+      <!-- Mapping hints shown after upload -->
+      <div class="map-wrap" id="mapWrap">
+        <div class="map-head">Ánh xạ cột (tự động detected — có thể sửa)</div>
+        <div class="sheet-pick" id="sheetPick" style="display:none">
+          <label>Chọn sheet:</label><select id="sheetSelect"></select>
+        </div>
+        <div class="map-row">
+          <label>Mã nhóm</label><select id="mapGroup"></select>
+          <label>Vật liệu</label><select id="mapMaterial"></select>
+        </div>
+        <div class="map-row">
+          <label>Section</label><select id="mapSection"></select>
+          <label>Dài (mm)</label><select id="mapLength"></select>
+        </div>
+        <div class="map-row">
+          <label>Rộng (mm)</label><select id="mapWidth"></select>
+          <label>Dày (mm)</label><select id="mapThick"></select>
+        </div>
+        <div class="map-row">
+          <label>Weight (kg)</label><select id="mapWeight"></select>
+          <label>DT sơn (m²)</label><select id="mapPaint"></select>
+        </div>
+        <div class="map-row">
+          <label>SL BOM</label><select id="mapCount"></select>
+          <label>Dự án / Tên nhập</label><select id="mapProject"></select>
+        </div>
+        <div class="map-row">
+          <label>Nhà máy</label><select id="mapPlant"></select>
+          <label>Hạng mục / Zone</label><select id="mapCategory"></select>
+        </div>
+        <div class="map-row" style="margin-top:8px">
+          <button class="btn" onclick="applyMapping()">Áp dụng ánh xạ</button>
+        </div>
+        <div class="hint">Nếu file không có cột SL phân bổ, hệ thống sẽ gán ngẫu nhiên cho demo cấp thép.</div>
+      </div>
+
+      <!-- TỔNG QUAN -->
+      <section id="overview" class="tab active">
+        <div class="section-head">
+          <h2>Tổng quan ngành kết cấu thép</h2>
+          <span class="badge bg-blue">Biểu đồ chạy động (live)</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi border-blue"><div class="k-val" id="k-totalWeight">0</div><div class="k-lab">Tổng KL thép (tấn)</div><div class="k-sub">Weight × SL BOM</div></div>
+          <div class="kpi border-green"><div class="k-val" id="k-totalCount">0</div><div class="k-lab">Tổng chi tiết (tấm/cây)</div><div class="k-sub">Tổng SL BOM</div></div>
+          <div class="kpi border-yellow"><div class="k-val" id="k-totalPaint">0</div><div class="k-lab">Diện tích sơn (m²)</div><div class="k-sub">Tổng Paint Area</div></div>
+          <div class="kpi border-red"><div class="k-val" id="k-lack">0</div><div class="k-lab">Chưa cấp đủ</div><div class="k-sub">SL cấp &lt; SL phân bổ</div></div>
+          <div class="kpi"><div class="k-val" id="k-projects">0</div><div class="k-lab">Số dự án</div><div class="k-sub">Tên nhập phân biệt</div></div>
+          <div class="kpi"><div class="k-val" id="k-plants">0</div><div class="k-lab">Số nhà máy</div><div class="k-sub">Nhà máy sản xuất</div></div>
+        </div>
+        <div class="row2">
+          <div class="card"><h3>Khối lượng theo dự án</h3><div class="chart-wrap"><canvas id="chartProject"></canvas></div></div>
+          <div class="card"><h3>Khối lượng theo nhà máy</h3><div class="chart-wrap"><canvas id="chartPlant"></canvas></div></div>
+        </div>
+        <div class="row2">
+          <div class="card"><h3>Khối lượng theo vật liệu</h3><div class="chart-wrap"><canvas id="chartMaterial"></canvas></div></div>
+          <div class="card"><h3>Trạng thái cấp thép</h3><div class="chart-wrap"><canvas id="chartStatus"></canvas></div></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3>Bộ lọc nhanh</h3>
+          <div class="filter-bar">
+            <select id="fProject"><option value="">-- Dự án --</option></select>
+            <select id="fPlant"><option value="">-- Nhà máy --</option></select>
+            <select id="fCategory"><option value="">-- Hạng mục --</option></select>
+            <select id="fMaterial"><option value="">-- Vật liệu --</option></select>
+            <input id="fSearch" placeholder="Tìm mã nhóm / section...">
+            <button class="btn" onclick="resetFilters()">Xóa lọc</button>
+          </div>
+          <div id="countInfo" class="hint" style="margin-top:6px"></div>
+        </div>
+        <div class="table-wrap">
+          <table id="tblOverview">
+            <thead><tr>
+              <th>Mã nhóm</th><th>Vật liệu</th><th>Section</th><th>Dài (mm)</th><th>KL đơn (kg)</th><th>SL BOM</th><th>KL BOM (kg)</th><th>Đã cấp</th><th>Trạng thái</th><th>Dự án</th><th>Nhà máy</th>
+            </tr></thead><tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CHI TIẾT BOM -->
+      <section id="bom" class="tab">
+        <div class="section-head"><h2>Chi tiết BOM kết cấu thép</h2><span class="badge bg-blue">Từ file đã kết nối</span></div>
+        <div class="filter-bar">
+          <select id="bomProject"><option value="">-- Dự án --</option></select>
+          <select id="bomPlant"><option value="">-- Nhà máy --</option></select>
+          <select id="bomType"><option value="">-- Loại thép --</option></select>
+          <input id="bomSearch" placeholder="Tìm mã chi tiết / Part Name...">
+        </div>
+        <div class="table-wrap" style="max-height:520px">
+          <table id="tblBom">
+            <thead><tr>
+              <th>Mã nhóm</th><th>Part Name</th><th>Loại thép</th><th>Vật liệu</th><th>Section</th><th>Dài (mm)</th><th>Rộng (mm)</th><th>Dày (mm)</th><th>Weight (kg)</th><th>DT sơn</th><th>SL BOM</th><th>KL BOM (kg)</th><th>Dự án</th><th>Nhà máy</th>
+            </tr></thead><tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CẤP THÉP THỰC TẾ -->
+      <section id="issue" class="tab">
+        <div class="section-head"><h2>Cấp thép thực tế & phân bổ</h2><span class="badge bg-blue">Nhập SL cấp, theo dõi đủ/thiếu</span></div>
+        <div class="issue-form">
+          <select id="issueMat"><option value="">-- Chọn mã nhóm --</option></select>
+          <input type="number" id="issueQty" placeholder="SL cấp (tấm/cây)" min="0">
+          <button class="btn" onclick="addIssue()">Ghi cấp</button>
+          <button class="btn secondary" onclick="clearIssues()">Xóa nhập cấp</button>
+        </div>
+        <div class="table-wrap" style="max-height:520px">
+          <table id="tblIssue">
+            <thead><tr>
+              <th>Mã nhóm</th><th>Vật liệu</th><th>Section</th><th>Dài (mm)</th><th>SL phân bổ</th><th>SL đã cấp</th><th>KL cấp (kg)</th><th>Trạng thái</th><th>Hành động</th>
+            </tr></thead><tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ĐỀ XUẤT PHÔI -->
+      <section id="proposal" class="tab">
+        <div class="section-head"><h2>Đề xuất phôi thép</h2><span class="badge bg-blue">Gợi ý規格 phôi từ BOM</span></div>
+        <div class="filter-bar">
+          <select id="propProject"><option value="">-- Dự án --</option></select>
+          <select id="propPlant"><option value="">-- Nhà máy --</option></select>
+        </div>
+        <div class="table-wrap" style="max-height:520px">
+          <table id="tblProposal">
+            <thead><tr>
+              <th>Mã vật tư</th><th>Dài phôi (mm)</th><th>Rộng (mm)</th><th>Dày (mm)</th><th>Ghi chú phôi</th><th>Tên nhập</th><th>Nhà máy</th><th>Dự án</th><th>Độ ưu tiên</th>
+            </tr></thead><tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CẢNH BÁO -->
+      <section id="warning" class="tab">
+        <div class="section-head"><h2>Cảnh báo sai lệch khối lượng</h2><span class="badge bg-red">KL cấp thực tế khác KL phân bổ</span></div>
+        <div class="filter-bar">
+          <select id="warnLevel"><option value="">-- Mức độ --</option><option value="Cao">Cao (>10%)</option><option value="Trung bình">Trung bình (3-10%)</option><option value="Thấp">Thấp (<3%)</option></select>
+        </div>
+        <div class="table-wrap" style="max-height:520px">
+          <table id="tblWarning">
+            <thead><tr>
+              <th>Mã nhóm</th><th>Vật liệu</th><th>Section</th><th>SL phân bổ</th><th>SL cấp</th><th>Chênh lệch</th><th>% chênh</th><th>Mức độ</th><th>Khuyến nghị</th>
+            </tr></thead><tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- XUẤT -->
+      <section id="export" class="tab">
+        <div class="section-head"><h2>Xuất báo cáo</h2><span class="badge bg-blue">Tải dữ liệu đã lọc dạng CSV</span></div>
+        <div class="card" style="max-width:600px">
+          <div class="hint" style="margin-bottom:14px">Chọn tập dữ liệu, sau đó nhấn Tải CSV. File sẽ chứa dữ liệu theo điều kiện lọc đang chọn.</div>
+          <div class="filter-bar">
+            <select id="expTarget"><option value="overview">Chi tiết BOM (Tổng quan)</option><option value="issue">Cấp thép thực tế</option><option value="warning">Cảnh báo sai lệch</option></select>
+            <button class="btn" onclick="exportCSV()">Tải CSV</button>
+            <button class="btn" style="background:var(--good);color:#0b1120" onclick="exportExcel()">Tải Excel</button>
+          </div>
+          <div class="hint" style="margin-top:8px">File Excel sẽ chứa 4 sheet: Tổng quan (KPI), Chi tiết BOM, Cấp thép thực tế và Cảnh báo sai lệch.</div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- Libraries: Chart.js + SheetJS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+/* ==================== STATE ==================== */
+let rawData = [];
+let issues = {}; // id -> issued qty
+let charts = {};
+let colHeaders = [];
+let currentFileName = '';
+let currentSheetName = '';
+
+const DEFAULTS = {
+  MATERIALS: ['Q355B','SS400','Q235B','S355JR'],
+  TYPES: ['Thép tấm','Thép hình','Chờ xác nhận','C thép'],
+  PROJECTS: ['Mới C đã Định','Walkway','Khung Mốc Bắt','Citicom cấp thêm','NS cột'],
+  PLANTS: ['NBS','250 Phố Quản','CMD','Giang Son','Tráng Phất'],
+  ZONES: ['Zone 3.3','Zone 5.2','Zone 2','Zone 4.2','Zone 5.3']
+};
+
+function rand(arr){return arr[Math.floor(Math.random()*arr.length)]}
+function randInt(min,max){return Math.floor(Math.random()*(max-min+1))+min}
+
+/* ==================== SAMPLE DATA (fallback) ==================== */
+function loadSample(){
+  rawData = [];
+  for(let i=1;i<=220;i++){
+    const type = rand(DEFAULTS.TYPES);
+    const sec = type==='Thép tấm' ? rand(['PL10*400','PL8*350','PL14*235','PL14*175','PL30*440','PL8*149','PL10*380','PL14*200']) :
+              type==='Thép hình' ? rand(['H250X250X9X14','H200X200X8X12','RHS200X200X6','RHS250X250X10','L65X65X5','UC250*100*12']) :
+              rand(['PL10*400','H250X250X9X14']);
+    const material = rand(DEFAULTS.MATERIALS);
+    const length = type==='Thép tấm' ? randInt(200,12000) : randInt(3000,12000);
+    const width = type==='Thép tấm' ? randInt(100,440) : 0;
+    const thick = type==='Thép tấm' ? randInt(6,40) : randInt(6,14);
+    const weight = Number(((length/1000)*(width/1000)*(thick/1000)*7850).toFixed(2)) || Number(randInt(1,500).toFixed(2));
+    const paint = Number(((length/1000)*(width/1000)*2 + (thick/1000)*0.5).toFixed(2));
+    const count = randInt(1,60);
+    const cat = rand(DEFAULTS.ZONES);
+    const project = rand(DEFAULTS.PROJECTS);
+    const plant = rand(DEFAULTS.PLANTS);
+    const group = `${cat} | ${material} | ${sec}`;
+    const part = `Z2.3-${['FL','PL','BR','ME','ML','PH'][randInt(0,5)]}-0${String(i).padStart(3,'0')}`;
+    const allocated = randInt(1,count);
+    const issued = Math.floor(allocated*randInt(50,100)/100);
+    rawData.push({
+      id:'N'+String(i).padStart(3,'0'), group, part, member:`MB-${String(i).padStart(4,'0')}`, type, section:sec, material, length, width, thickness:thick,
+      weight, paint, count, category:cat, project, plant, title:project,
+      guid:'x', allocated, issued,
+      status: issued>=allocated?'Đủ':(issued>0?'Thiếu một phần':'Chưa cấp')
+    });
+  }
+  issues = {};
+  rawData.forEach(r=>{ issues[r.id] = r.issued; });
+  updateStatusChip(false);
+  document.getElementById('mapWrap').classList.remove('show');
+  document.getElementById('connBar').style.display='none';
+  document.getElementById('btnDisconnect').style.display='none';
+  currentFileName=''; currentSheetName='';
+  initFilters();
+  renderAll();
+}
+
+/* ==================== FILE UPLOAD & PARSE (CSV / Excel) ==================== */
+document.getElementById('fileInput').addEventListener('change', async function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+  const name = file.name.toLowerCase();
+  try {
+    if(name.endsWith('.csv')){
+      const text = await readText(file);
+      currentFileName = file.name;
+      currentSheetName = 'CSV';
+      parseCSV(text);
+    } else {
+      const ab = await readArrayBuffer(file);
+      currentFileName = file.name;
+      parseExcelSheets(ab);
+    }
+  } catch(err){
+    alert('Lỗi đọc file: ' + err.message);
+    console.error(err);
+  }
+});
+
+function readText(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsText(f);});}
+function readArrayBuffer(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(f);});}
+
+/* Excel: liệt kê sheet để người dùng chọn */
+function parseExcelSheets(buffer){
+  const workbook = XLSX.read(buffer,{type:'array'});
+  const sheetPick = document.getElementById('sheetPick');
+  const sheetSelect = document.getElementById('sheetSelect');
+  sheetSelect.innerHTML='';
+  workbook.SheetNames.forEach(sn=>{
+    const o=document.createElement('option');o.value=sn;o.textContent=sn;sheetSelect.appendChild(o);
+  });
+  sheetPick.style.display='block';
+  sheetSelect.onchange = ()=>{
+    currentSheetName = sheetSelect.value;
+    const ws = workbook.Sheets[currentSheetName];
+    const json = XLSX.utils.sheet_to_json(ws,{header:1,blank:false});
+    if(json.length<2){alert('Sheet trống hoặc không có dữ liệu');return;}
+    const headers = json[0].map(String).map(h=>h.trim());
+    colHeaders = headers;
+    const rows = json.slice(1).map(arr=>{
+      const obj = {};
+      headers.forEach((h,idx)=>{obj[h]=arr[idx]!=null?String(arr[idx]).trim():null;});
+      return obj;
+    });
+    window.__lastRows = rows;
+    buildMappingUI(headers);
+  };
+  // auto-select first sheet
+  if(workbook.SheetNames.length>0){
+    sheetSelect.value = workbook.SheetNames[0];
+    sheetSelect.dispatchEvent(new Event('change'));
+  }
+  document.getElementById('mapWrap').classList.add('show');
+  document.getElementById('connBar').style.display='flex';
+  document.getElementById('connFile').textContent = currentFileName;
+  document.getElementById('btnDisconnect').style.display='inline-block';
+}
+
+function parseCSV(text){
+  const lines = text.split(/\r?\n/).filter(l=>l.trim().length>0);
+  if(lines.length<2){alert('CSV không có dữ liệu');return;}
+  const headers = splitCSVLine(lines[0]).map(h=>h.trim().replace(/"/g,''));
+  colHeaders = headers;
+  const rows = [];
+  for(let i=1;i<lines.length;i++){
+    const vals = splitCSVLine(lines[i]);
+    const obj = {};
+    headers.forEach((h,idx)=>{obj[h]=idx<vals.length?vals[idx].replace(/"/g,'').trim():null;});
+    rows.push(obj);
+  }
+  window.__lastRows = rows;
+  buildMappingUI(headers);
+  document.getElementById('mapWrap').classList.add('show');
+  document.getElementById('connBar').style.display='flex';
+  document.getElementById('connFile').textContent = currentFileName;
+  document.getElementById('btnDisconnect').style.display='inline-block';
+}
+
+function splitCSVLine(line){
+  const res=[]; let cur=''; let inQ=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){ if(inQ && i+1<line.length && line[i+1]==='"'){cur+='"';i++;} else inQ=!inQ; }
+    else if(c===',' && !inQ){res.push(cur);cur='';}
+    else cur+=c;
+  }
+  res.push(cur);
+  return res;
+}
+
+function buildMappingUI(headers){
+  const selMap=(id,defaultVal)=>{
+    const el=document.getElementById(id);
+    el.innerHTML='<option value="">-- bỏ qua --</option>';
+    headers.forEach(h=>{
+      const o=document.createElement('option');o.value=h;o.textContent=h;el.appendChild(o);
+    });
+    if(defaultVal) el.value=defaultVal;
+  };
+  selMap('mapGroup','Mã nhóm'); selMap('mapMaterial','Vật liệu'); selMap('mapSection','Section');
+  selMap('mapLength','Dài'); selMap('mapWidth','Rộng'); selMap('mapThick','Dày');
+  selMap('mapWeight','Weight'); selMap('mapPaint','DT sơn'); selMap('mapCount','SL BOM');
+  selMap('mapProject','Dự án'); selMap('mapPlant','Nhà máy'); selMap('mapCategory','Hạng mục');
+}
+
+function disconnectExcel(){
+  rawData=[]; issues={}; currentFileName=''; currentSheetName='';
+  document.getElementById('fileInput').value='';
+  document.getElementById('mapWrap').classList.remove('show');
+  document.getElementById('connBar').style.display='none';
+  document.getElementById('btnDisconnect').style.display='none';
+  document.getElementById('sheetPick').style.display='none';
+  updateStatusChip(false);
+  loadSample();
+}
+
+function applyMapping(){
+  const g=document.getElementById('mapGroup').value;
+  if(!g){alert('Chọn cột Mã nhóm');return;}
+  const rows = window.__lastRows || [];
+  const map = {
+    group:g,
+    material:document.getElementById('mapMaterial').value||'',
+    section:document.getElementById('mapSection').value||'',
+    length:document.getElementById('mapLength').value||'',
+    width:document.getElementById('mapWidth').value||'',
+    thick:document.getElementById('mapThick').value||'',
+    weight:document.getElementById('mapWeight').value||'',
+    paint:document.getElementById('mapPaint').value||'',
+    count:document.getElementById('mapCount').value||'',
+    project:document.getElementById('mapProject').value||'',
+    plant:document.getElementById('mapPlant').value||'',
+    category:document.getElementById('mapCategory').value||''
+  };
+  convertRows(rows, map);
+  document.getElementById('mapWrap').classList.remove('show');
+  document.getElementById('sheetPick').style.display='none';
+  // update connection meta
+  const elMeta=document.getElementById('connMeta');
+  const elRows=document.getElementById('connRows');
+  const elSheet=document.getElementById('connSheet');
+  if(elSheet) elSheet.textContent = currentSheetName||'CSV';
+  if(elRows) elRows.textContent = rawData.length;
+  if(elMeta) elMeta.textContent = `Kết nối từ ${currentFileName}`;
+}
+
+function convertRows(rows, map){
+  map = map || {
+    group:'Mã nhóm',material:'Vật liệu',section:'Section',length:'Dài',width:'Rộng',thick:'Dày',
+    weight:'Weight',paint:'DT sơn',count:'SL BOM',project:'Dự án',plant:'Nhà máy',category:'Hạng mục'
+  };
+  const g = (r,k)=>{ const v=r[map[k]]; return v==null||v==='' ? null : v; };
+  rawData = [];
+  rows.forEach((r,i)=>{
+    const len = num(g(r,'length')) || randInt(1000,12000);
+    const wid = num(g(r,'width')) || 0;
+    const thk = num(g(r,'thick')) || 10;
+    const wgt = num(g(r,'weight')) || Number(((len/1000)*(wid/1000)*(thk/1000)*7850).toFixed(2));
+    const paint = num(g(r,'paint')) || Number(((len/1000)*(wid/1000)*2).toFixed(2));
+    const count = numInt(g(r,'count')) || randInt(1,60);
+    const group = g(r,'group') || `Z${i+1} | ${g(r,'material')||'Q355B'} | ${g(r,'section')||'PL10*400`};
+    const material = g(r,'material')||'Q355B';
+    const section = g(r,'section')||'PL10*400';
+    const project = g(r,'project')||rand(DEFAULTS.PROJECTS);
+    const plant = g(r,'plant')||rand(DEFAULTS.PLANTS);
+    const category = g(r,'category')||'Zone 3.3';
+    const type = section.includes('PL')||section.includes('PLATE')?'Thép tấm':'Thép hình';
+    const allocated = randInt(1,count);
+    const issued = Math.floor(allocated*randInt(50,100)/100);
+    rawData.push({
+      id:'U'+String(i+1).padStart(4,'0'), group, part:`PART-${String(i+1).padStart(4,'0')}`, member:`MB-${String(i+1).padStart(4,'0')}`,
+      type, section, material, length:len, width:wid, thickness:thk, weight:wgt, paint, count,
+      category, project, plant, title:project, guid:'x', allocated, issued,
+      status: issued>=allocated?'Đủ':(issued>0?'Thiếu một phần':'Chưa cấp')
+    });
+  });
+  issues = {};
+  rawData.forEach(r=>{ issues[r.id] = r.issued; });
+  updateStatusChip(true);
+  initFilters();
+  renderAll();
+}
+
+function num(v){ if(v==null||v==='') return null; const n=Number(String(v).replace(/[^0-9.-]/g,'')); return isNaN(n)?null:n; }
+function numInt(v){ const n=num(v); return n==null?null:Math.round(n); }
+
+/* ==================== FORMAT ==================== */
+function fmt(n,d=2){
+  if(n==null||n==='') return '0';
+  return Number(n).toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d});
+}
+
+/* ==================== FILTERS ==================== */
+let curFilters={project:'',plant:'',category:'',material:'',search:''};
+
+function initFilters(){
+  const data=rawData;
+  const fill=(id,set)=>{
+    const el=document.getElementById(id); if(!el)return;
+    el.innerHTML='<option value="">-- Chọn --</option>';
+    [...set].sort().forEach(v=>{if(v==null||v==='')return;const o=document.createElement('option');o.value=v;o.textContent=v;el.appendChild(o);});
+  };
+  fill('fProject',new Set(data.map(r=>r.project)));
+  fill('fPlant',new Set(data.map(r=>r.plant)));
+  fill('fCategory',new Set(data.map(r=>r.category)));
+  fill('fMaterial',new Set(data.map(r=>r.material)));
+  fill('bomProject',new Set(data.map(r=>r.project)));
+  fill('bomPlant',new Set(data.map(r=>r.plant)));
+  fill('bomType',new Set(data.map(r=>r.type)));
+  fill('propProject',new Set(data.map(r=>r.project)));
+  fill('propPlant',new Set(data.map(r=>r.plant)));
+}
+
+function filteredData(){
+  let d=rawData;
+  if(curFilters.project)d=d.filter(r=>r.project===curFilters.project);
+  if(curFilters.plant)d=d.filter(r=>r.plant===curFilters.plant);
+  if(curFilters.category)d=d.filter(r=>r.category===curFilters.category);
+  if(curFilters.material)d=d.filter(r=>r.material===curFilters.material);
+  if(curFilters.search){
+    const s=curFilters.search.toLowerCase();
+    d=d.filter(r=>(r.group||'').toLowerCase().includes(s)||(r.section||'').toLowerCase().includes(s)||(r.part||'').toLowerCase().includes(s));
+  }
+  return d;
+}
+function applyFilters(){
+  curFilters.project=document.getElementById('fProject')?document.getElementById('fProject').value:'';
+  curFilters.plant=document.getElementById('fPlant')?document.getElementById('fPlant').value:'';
+  curFilters.category=document.getElementById('fCategory')?document.getElementById('fCategory').value:'';
+  curFilters.material=document.getElementById('fMaterial')?document.getElementById('fMaterial').value:'';
+  curFilters.search=document.getElementById('fSearch')?document.getElementById('fSearch').value.toLowerCase(): '';
+  renderOverviewTable(filteredData());
+  updateCharts(filteredData());
+  document.getElementById('countInfo').textContent=`Hiển thị ${filteredData().length} / ${rawData.length} dòng`;
+}
+function resetFilters(){
+  ['fProject','fPlant','fCategory','fMaterial','fSearch'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  curFilters={project:'',plant:'',category:'',material:'',search:''};
+  renderOverviewTable(rawData);
+  updateCharts(rawData);
+  document.getElementById('countInfo').textContent=`Hiển thị ${rawData.length} / ${rawData.length} dòng`;
+}
+['fProject','fPlant','fCategory','fMaterial'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('change',applyFilters);});
+const fSearch=document.getElementById('fSearch');if(fSearch)fSearch.addEventListener('input',applyFilters);
+const gSearch=document.getElementById('globalSearch');if(gSearch)gSearch.addEventListener('input',e=>{
+  curFilters.search=e.target.value.toLowerCase();
+  renderOverviewTable(filteredData());
+  document.getElementById('countInfo').textContent=`Hiển thị ${filteredData().length} / ${rawData.length} dòng`;
+});
+
+/* ==================== GETTERS ==================== */
+function getData(){ return rawData; }
+function getIssue(id){ return issues[id]!==undefined ? issues[id] : (rawData.find(r=>r.id===id)||{issued:0}).issued; }
+function setIssue(id,v){ issues[id]=Math.max(0,Math.round(v)); }
+
+/* ==================== AGG ==================== */
+function aggBy(data,key){
+  const m={};
+  data.forEach(r=>{
+    const k=r[key]||'Khác';
+    if(!m[k]) m[k]={weight:0,count:0};
+    m[k].weight += (Number(r.weight||0)||0)*(Number(r.count||0)||0);
+    m[k].count += (Number(r.count||0)||0);
+  });
+  return m;
+}
+
+/* ==================== CHARTS (Chart.js live) ==================== */
+function initCharts(){
+  const empty={labels:[],datasets:[{data:[]}]};
+  const optCommon={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:false}},animation:{duration:800}};
+  for(const id of ['chartProject','chartPlant','chartMaterial','chartStatus']){
+    const canvas=document.getElementById(id);
+    const ctx=canvas.getContext('2d');
+    if(charts[id]) charts[id].destroy();
+    charts[id]=new Chart(ctx,{type:id==='chartStatus'?'pie':'bar',data:empty,options:optCommon});
+  }
+}
+
+function updateCharts(data){
+  const draw=(id,agg,color,label)=>{
+    const entries=Object.entries(agg).sort((a,b)=>b[1].weight-a[1].weight).slice(0,8);
+    const chart=charts[id];
+    if(!chart)return;
+    chart.data.labels=entries.map(e=>e[0]);
+    chart.data.datasets=[{label,data:entries.map(e=>e[1].weight),backgroundColor:color,borderRadius:6}];
+    chart.options.plugins.title={display:true,text:label,color:'#94a3b8',font:{size:13}};
+    chart.options.scales={y:{beginAtZero:true,ticks:{color:'#94a3b8',font:{size:11}}},x:{ticks:{color:'#94a3b8',font:{size:11}}}};
+    chart.update('active');
+  };
+  draw('chartProject',aggBy(data,'project'),'rgba(56,189,248,0.7)','Khối lượng theo dự án (kg)');
+  draw('chartPlant',aggBy(data,'plant'),'rgba(34,197,94,0.7)','Khối lượng theo nhà máy (kg)');
+  draw('chartMaterial',aggBy(data,'material'),'rgba(245,158,11,0.7)','Khối lượng theo vật liệu (kg)');
+  const enough=data.filter(r=>getIssue(r.id)>= (Number(r.allocated||0))).length;
+  const partial=data.filter(r=>getIssue(r.id)< (Number(r.allocated||0)) && getIssue(r.id)>0).length;
+  const none=data.filter(r=>getIssue(r.id)===0).length;
+  const cStatus=charts['chartStatus'];
+  if(cStatus){
+    cStatus.data.labels=['Đủ','Thiếu một phần','Chưa cấp'];
+    cStatus.data.datasets=[{data:[enough,partial,none],backgroundColor:['rgba(34,197,94,0.7)','rgba(245,158,11,0.7)','rgba(239,68,68,0.7)']}];
+    cStatus.options.plugins.title={display:true,text:'Tỷ lệ cấp thép thực tế',color:'#94a3b8',font:{size:13}};
+    cStatus.update('active');
+  }
+}
+
+/* ==================== RENDER TABLES ==================== */
+function renderTable(id,data,keys,hasAction){
+  const tb=document.querySelector(`#${id} tbody`);
+  if(!tb)return;
+  tb.innerHTML='';
+  data.slice(0,400).forEach(r=>{
+    const tr=document.createElement('tr');
+    let html='';
+    keys.forEach(k=>{
+      let v='';
+      if(k==='group')v=r.group||'';
+      else if(k==='material')v=r.material||'';
+      else if(k==='section')v=r.section||'';
+      else if(k==='type')v=r.type||'';
+      else if(k==='part')v=r.part||'';
+      else if(k==='length')v=fmt(r.length,0);
+      else if(k==='width')v=fmt(r.width,0);
+      else if(k==='thickness')v=fmt(r.thickness,0);
+      else if(k==='weight')v=fmt(r.weight,0);
+      else if(k==='paint')v=fmt(r.paint,2);
+      else if(k==='count')v=fmt(r.count,0);
+      else if(k==='kw')v=fmt((Number(r.weight||0))*(Number(r.count||0)),0);
+      else if(k==='issued'){v=getIssue(r.id); v=fmt(v,0);}
+      else if(k==='status'){
+        const iss=getIssue(r.id), alc=Number(r.allocated||0);
+        const cls=iss>=alc?'ok':(iss>0?'part':'lack');
+        const txt=iss>=alc?'Đủ':(iss>0?'Thiếu một phần':'Chưa cấp');
+        v=`<span class="status ${cls}">${txt}</span>`;
+      }else if(k==='project')v=r.project||'';
+      else if(k==='plant')v=r.plant||'';
+      html+=`<td class="${['weight','paint','count','kw','issued','length','width','thickness'].includes(k)?'num':''}">${v}</td>`;
+    });
+    if(hasAction){
+      html+=`<td><button class="btn" style="padding:4px 8px;font-size:11px" onclick="selectIssue('${r.id}')">Chọn cấp</button></td>`;
+    }
+    tr.innerHTML=html;
+    tb.appendChild(tr);
+  });
+}
+function renderOverviewTable(data){
+  renderTable('tblOverview',data,['group','material','section','length','weight','count','kw','issued','status','project','plant'],false);
+}
+
+/* ==================== KPI ==================== */
+function renderKPIs(data){
+  const tw=data.reduce((a,r)=>a+(Number(r.weight||0))*(Number(r.count||0)),0)/1000;
+  const tc=data.reduce((a,r)=>a+(Number(r.count||0)),0);
+  const tp=data.reduce((a,r)=>a+(Number(r.paint||0))*(Number(r.count||0)),0);
+  const lack=data.filter(r=>getIssue(r.id)< (Number(r.allocated||0))).length;
+  const prj=new Set(data.map(r=>r.project)).size;
+  const plt=new Set(data.map(r=>r.plant)).size;
+  document.getElementById('k-totalWeight').textContent=fmt(tw,1);
+  document.getElementById('k-totalCount').textContent=fmt(tc,0);
+  document.getElementById('k-totalPaint').textContent=fmt(tp,1);
+  document.getElementById('k-lack').textContent=lack;
+  document.getElementById('k-projects').textContent=prj;
+  document.getElementById('k-plants').textContent=plt;
+}
+
+/* ==================== RENDER ALL ==================== */
+function renderAll(){
+  const data=getData();
+  renderKPIs(data);
+  updateCharts(data);
+  initFilters();
+  renderOverviewTable(data);
+  renderBom();
+  renderIssue();
+  renderProposal();
+  renderWarning();
+}
+
+/* ==================== BOM TAB ==================== */
+function renderBom(){
+  const data=getData();
+  const p=document.getElementById('bomProject'),pl=document.getElementById('bomPlant'),t=document.getElementById('bomType'),s=document.getElementById('bomSearch');
+  const doRender=()=>{
+    let d=data;
+    if(p.value)d=d.filter(r=>r.project===p.value);
+    if(pl.value)d=d.filter(r=>r.plant===pl.value);
+    if(t.value)d=d.filter(r=>r.type===t.value);
+    if(s.value){const q=s.value.toLowerCase();d=d.filter(r=>r.part.toLowerCase().includes(q)||r.group.toLowerCase().includes(q));}
+    renderTable('tblBom',d,['group','part','type','material','section','length','width','thickness','weight','paint','count','kw','project','plant'],false);
+  };
+  p.addEventListener('change',doRender);pl.addEventListener('change',doRender);t.addEventListener('change',doRender);s.addEventListener('input',doRender);
+  doRender();
+}
+
+/* ==================== ISSUE TAB ==================== */
+function renderIssue(){
+  const data=getData();
+  const sel=document.getElementById('issueMat');
+  sel.innerHTML='<option value="">-- Chọn mã nhóm --</option>';
+  new Set(data.map(r=>r.group)).forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v;sel.appendChild(o);});
+  const tb=document.querySelector('#tblIssue tbody');
+  tb.innerHTML='';
+  data.forEach(r=>{
+    const alc=Number(r.allocated||0);
+    const iss=getIssue(r.id);
+    const kg=Number((iss*(Number(r.weight||0))/1000).toFixed(2));
+    const cls=iss>=alc?'ok':(iss>0?'part':'lack');
+    const txt=iss>=alc?'Đủ':(iss>0?'Thiếu một phần':'Chưa cấp');
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${r.group}</td><td>${r.material}</td><td>${r.section}</td><td class="num">${fmt(r.length,0)}</td>
+      <td class="num">${fmt(alc,0)}</td>
+      <td><input type="number" class="qty" value="${iss}" min="0" data-id="${r.id}" onchange="updateIssue(this)"></td>
+      <td class="num">${fmt(kg,2)}</td>
+      <td><span class="status ${cls}">${txt}</span></td>
+      <td><button class="btn" style="padding:4px 8px;font-size:11px">Chi tiết</button></td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+function updateIssue(el){
+  const id=el.dataset.id; const v=+el.value||0; setIssue(id,v); renderIssue(); renderAll();
+}
+function selectIssue(id){
+  const r=getData().find(x=>x.id===id);
+  if(!r)return;
+  document.getElementById('issueMat').value=r.group;
+  document.getElementById('issueQty').value=getIssue(r.id);
+  switchTab('issue');
+}
+function addIssue(){
+  const g=document.getElementById('issueMat').value; const v=+document.getElementById('issueQty').value||0;
+  if(!g){alert('Chọn mã nhóm');return;}
+  const r=getData().find(x=>x.group===g);
+  if(r){setIssue(r.id,v);renderIssue();renderAll();}
+}
+function clearIssues(){issues={};renderIssue();renderAll();}
+
+/* ==================== WARNING TAB ==================== */
+function renderWarning(){
+  const data=getData();
+  const rows=[];
+  data.forEach(r=>{
+    const alc=Number(r.allocated||0); const iss=getIssue(r.id);
+    const diff=iss-alc; const pct=alc>0?Math.abs(diff/alc*100):0;
+    let level='',rec='';
+    if(pct>10){level='Cao';rec='Kiểm tra lại kế hoạch cấp, có thể thiếu vật tư';}
+    else if(pct>3){level='Trung bình';rec='Theo dõi sát sao';}
+    else if(pct>0){level='Thấp';rec='Bình thường';}
+    else return;
+    rows.push({...r,diff,pct,level,rec});
+  });
+  const lvl=document.getElementById('warnLevel')?document.getElementById('warnLevel').value:'';
+  if(lvl) rows=rows.filter(r=>r.level===lvl);
+  const tb=document.querySelector('#tblWarning tbody');
+  tb.innerHTML='';
+  rows.forEach(r=>{
+    const cls=r.level==='Cao'?'bad':(r.level==='Trung bình'?'warn':'good');
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${r.group}</td><td>${r.material}</td><td>${r.section}</td>
+      <td class="num">${fmt(r.allocated,0)}</td><td class="num">${fmt(getIssue(r.id),0)}</td>
+      <td class="num">${fmt(r.diff,0)}</td><td class="num">${fmt(r.pct,1)}%</td>
+      <td><span class="badge" style="background:rgba(239,68,68,.12);color:var(--bad)">${r.level}</span></td>
+      <td>${r.rec}</td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+document.getElementById('warnLevel')&&document.getElementById('warnLevel').addEventListener('change',renderWarning);
+
+/* ==================== PROPOSAL TAB ==================== */
+function renderProposal(){
+  const data=getData();
+  const rows=[];
+  data.forEach(r=>{
+    if(r.type!=='Thép tấm' && r.type!=='Thép hình') return;
+    rows.push({
+      mat:r.material, len:r.length, wid:r.width||0, thk:r.thickness||0,
+      note: r.type==='Thép tấm'?'Phôi theo BOM':'Phôi theo section',
+      title:r.title, plant:r.plant, project:r.project,
+      priority: r.weight>100?'Cao':'Bình thường'
+    });
+  });
+  const tb=document.querySelector('#tblProposal tbody');
+  tb.innerHTML='';
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${r.mat}</td><td class="num">${fmt(r.len,0)}</td><td class="num">${fmt(r.wid,0)}</td><td class="num">${fmt(r.thk,0)}</td>
+      <td>${r.note}</td><td>${r.title}</td><td>${r.plant}</td><td>${r.project}</td>
+      <td><span class="badge ${r.priority==='Cao'?'bg-red':'bg-blue'}">${r.priority}</span></td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+/* ==================== TABS ==================== */
+function switchTab(tab){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav a').forEach(a=>a.classList.remove('active'));
+  document.getElementById(tab).classList.add('active');
+  const anchor=document.querySelector(`.nav a[data-tab="${tab}"]`);
+  if(anchor)anchor.classList.add('active');
+  if(tab==='overview'){ renderOverviewTable(filteredData()); updateCharts(filteredData()); }
+  if(tab==='bom')renderBom();
+  if(tab==='issue')renderIssue();
+  if(tab==='proposal')renderProposal();
+  if(tab==='warning')renderWarning();
+}
+document.querySelectorAll('.nav a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();switchTab(a.dataset.tab);}));
+
+/* ==================== EXPORT ==================== */
+function exportCSV(){
+  const target=document.getElementById('expTarget')?document.getElementById('expTarget').value:'overview';
+  let data=[],headers=[];
+  const d=getData();
+  if(target==='issue'){
+    headers=['Mã nhóm','Vật liệu','Section','Dài (mm)','SL phân bổ','SL cấp','KL cấp (kg)','Trạng thái','Dự án','Nhà máy'];
+    d.forEach(r=>{
+      const iss=getIssue(r.id); const alc=Number(r.allocated||0);
+      const txt=iss>=alc?'Đủ':(iss>0?'Thiếu một phần':'Chưa cấp');
+      data.push([r.group,r.material,r.section,r.length,alc,iss,Number((iss*(Number(r.weight||0))/1000).toFixed(2)),txt,r.project,r.plant]);
+    });
+  }else if(target==='warning'){
+    headers=['Mã nhóm','Vật liệu','Section','SL phân bổ','SL cấp','Chênh lệch','% chênh','Mức độ','Khuyến nghị'];
+    d.forEach(r=>{
+      const alc=Number(r.allocated||0); const iss=getIssue(r.id);
+      const diff=iss-alc; const pct=alc>0?Math.abs(diff/alc*100):0;
+      if(pct===0)return;
+      let level='',rec='';
+      if(pct>10){level='Cao';rec='Kiểm tra lại kế hoạch cấp';}
+      else if(pct>3){level='Trung bình';rec='Theo dõi sát sao';}
+      else {level='Thấp';rec='Bình thường';}
+      data.push([r.group,r.material,r.section,alc,iss,diff,pct.toFixed(1),level,rec]);
+    });
+  }else{
+    headers=['Mã nhóm','Part Name','Loại thép','Vật liệu','Section','Dài (mm)','Rộng (mm)','Dày (mm)','Weight (kg)','DT sơn','SL BOM','KL BOM (kg)','Dự án','Nhà máy'];
+    d.forEach(r=>{
+      data.push([r.group,r.part,r.type,r.material,r.section,r.length,r.width,r.thickness,r.weight,r.paint,r.count,Number(((Number(r.weight||0))*(Number(r.count||0))).toFixed(2)),r.project,r.plant]);
+    });
+  }
+  const esc=v=>{const s=String(v===''?'':v);return s.includes(',')||s.includes('"')||s.includes('\n')?'"'+s.replace(/"/g,'""')+'"':s;};
+  const csv=[headers.join(','),...data.map(row=>row.map(esc).join(','))].join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`bao_cao_ket_cau_thep_${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ==================== EXPORT EXCEL (multi-sheet) ==================== */
+function exportExcel(){
+  if(!XLSX){alert('Chưa load thư viện SheetJS');return;}
+  const d=getData();
+  const dateStr=new Date().toISOString().slice(0,10);
+  const wb=XLSX.utils.book_new();
+
+  // Sheet 1: Tổng quan (KPI)
+  const tw=d.reduce((a,r)=>a+(Number(r.weight||0))*(Number(r.count||0)),0)/1000;
+  const tc=d.reduce((a,r)=>a+(Number(r.count||0)),0);
+  const tp=d.reduce((a,r)=>a+(Number(r.paint||0))*(Number(r.count||0)),0);
+  const lack=d.filter(r=>getIssue(r.id)<(Number(r.allocated||0))).length;
+  const prj=new Set(d.map(r=>r.project)).size;
+  const plt=new Set(d.map(r=>r.plant)).size;
+  const enough=d.filter(r=>getIssue(r.id)>=(Number(r.allocated||0))).length;
+  const partial=d.filter(r=>getIssue(r.id)<(Number(r.allocated||0)) && getIssue(r.id)>0).length;
+  const none=d.filter(r=>getIssue(r.id)===0).length;
+  const kpiRows=[
+    ['Thống kê','Giá trị'],
+    ['Tổng KL thép (tấn)',fmt(tw,1)],
+    ['Tổng chi tiết (tấm/cây)',fmt(tc,0)],
+    ['Diện tích sơn (m²)',fmt(tp,1)],
+    ['Chưa cấp đủ (chi tiết)',lack],
+    ['Số dự án',prj],
+    ['Số nhà máy',plt],
+    ['Đủ cấp',enough],
+    ['Thiếu một phần',partial],
+    ['Chưa cấp',none],
+    ['Nguồn dữ liệu',currentFileName||'Dữ liệu mẫu'],
+    ['Ngày xuất',new Date().toLocaleString('vi-VN')],
+  ];
+  const wsKPI=XLSX.utils.aoa_to_sheet(kpiRows);
+  XLSX.utils.book_append_sheet(wb,wsKPI,'Tổng quan');
+
+  // Sheet 2: Chi tiết BOM (filtered)
+  const bomHeaders=['Mã nhóm','Part Name','Loại thép','Vật liệu','Section','Dài (mm)','Rộng (mm)','Dày (mm)','Weight (kg)','DT sơn','SL BOM','KL BOM (kg)','Dự án','Nhà máy'];
+  const bomData=d.map(r=>[
+    r.group,r.part,r.type,r.material,r.section,r.length,r.width,r.thickness,r.weight,r.paint,r.count,
+    Number(((Number(r.weight||0))*(Number(r.count||0))).toFixed(2)),r.project,r.plant
+  ]);
+  const wsBOM=XLSX.utils.aoa_to_sheet([bomHeaders,...bomData]);
+  XLSX.utils.book_append_sheet(wb,wsBOM,'Chi tiết BOM');
+
+  // Sheet 3: Cấp thép thực tế
+  const issueHeaders=['Mã nhóm','Vật liệu','Section','Dài (mm)','SL phân bổ','SL cấp','KL cấp (kg)','Trạng thái','Dự án','Nhà máy'];
+  const issueData=d.map(r=>{
+    const alc=Number(r.allocated||0);
+    const iss=getIssue(r.id);
+    const kg=Number((iss*(Number(r.weight||0))/1000).toFixed(2));
+    const txt=iss>=alc?'Đủ':(iss>0?'Thiếu một phần':'Chưa cấp');
+    return [r.group,r.material,r.section,r.length,alc,iss,kg,txt,r.project,r.plant];
+  });
+  const wsIssue=XLSX.utils.aoa_to_sheet([issueHeaders,...issueData]);
+  XLSX.utils.book_append_sheet(wb,wsIssue,'Cấp thép');
+
+  // Sheet 4: Cảnh báo sai lệch
+  const warnHeaders=['Mã nhóm','Vật liệu','Section','SL phân bổ','SL cấp','Chênh lệch','% chênh','Mức độ','Khuyến nghị'];
+  const warnData=[];
+  d.forEach(r=>{
+    const alc=Number(r.allocated||0); const iss=getIssue(r.id);
+    const diff=iss-alc; const pct=alc>0?Math.abs(diff/alc*100):0;
+    if(pct===0)return;
+    let level='',rec='';
+    if(pct>10){level='Cao';rec='Kiểm tra lại kế hoạch cấp, có thể thiếu vật tư';}
+    else if(pct>3){level='Trung bình';rec='Theo dõi sát sao';}
+    else {level='Thấp';rec='Bình thường';}
+    warnData.push([r.group,r.material,r.section,alc,iss,diff,pct.toFixed(1),level,rec]);
+  });
+  const wsWarn=XLSX.utils.aoa_to_sheet([warnHeaders,...warnData]);
+  XLSX.utils.book_append_sheet(wb,wsWarn,'Cảnh báo');
+
+  XLSX.writeFile(wb,`bao_cao_ket_cau_thep_${dateStr}.xlsx`);
+}
+
+/* ==================== STATUS CHIP ==================== */
+function updateStatusChip(has){
+  const el=document.getElementById('dataStatus');
+  if(has){el.className='status-chip ok';el.innerHTML='<span></span>Đã kết nối ('+rawData.length+' dòng)';}
+  else{el.className='status-chip none';el.innerHTML='<span></span>Chưa kết nối';}
+}
+
+/* ==================== INIT ==================== */
+window.addEventListener('DOMContentLoaded',()=>{
+  initCharts();
+  loadSample();
+  renderAll();
+});
+</script>
+</body>
+</html>
